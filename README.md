@@ -29,6 +29,13 @@ gemini-cli --cookies /path/to/gemini.google.com_cookies.txt
 # or
 export GEMINI_COOKIES=/path/to/cookies.txt
 gemini-cli
+
+# Route Gemini requests through an HTTP/HTTPS proxy:
+gemini-cli --proxy http://proxy-host:8080
+# or configure it once in the environment:
+export GEMINI_PROXY=http://proxy-host:8080
+gemini-cli
+# Standard HTTPS_PROXY / HTTP_PROXY variables are also recognized.
 ```
 
 The client automatically refreshes `__Secure-1PSIDTS` in the background while
