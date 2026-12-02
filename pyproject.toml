@@ -14,6 +14,11 @@ dependencies = [
     "textual>=1.0",
     "python-bidi>=0.6.0",
     "pyperclip>=1.8.0",
+    "streamlit>=1.28.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "python-multipart>=0.0.6",
+    "websockets>=12.0",
 ]
 
 [project.scripts]
