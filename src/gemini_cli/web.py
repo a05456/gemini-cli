@@ -65,7 +65,7 @@ const $=id=>document.getElementById(id);
 async function api(path,data,method='POST'){
  const base=new URL(window.location.href);
  if(!base.pathname.endsWith('/'))base.pathname+='/';
- const target=new URL(path.replace(/^\\/+/, ''),base);
+ const target=new URL(path.replace(/^\/+/, ''),base);
  const headers={'X-Access-Key':$('access').value};
  const options={method,cache:'no-store',headers};
  if(method!=='GET'){headers['Content-Type']='application/json';options.body=JSON.stringify(data||{});}
@@ -132,14 +132,14 @@ async def _connect_in_background(req: ConnectRequest):
             _cookie_file.parent.mkdir(parents=True, exist_ok=True)
             lines = [
                 "# Netscape HTTP Cookie File",
-                f".google.com\\tTRUE\\t/\\tTRUE\\t0\\t__Secure-1PSID\\t{req.psid.strip()}",
+                f".google.com\tTRUE\t/\tTRUE\t0\t__Secure-1PSID\t{req.psid.strip()}",
             ]
             if req.psidts.strip():
-                lines.append(f".google.com\\tTRUE\\t/\\tTRUE\\t0\\t__Secure-1PSIDTS\\t{req.psidts.strip()}")
+                lines.append(f".google.com\tTRUE\t/\tTRUE\t0\t__Secure-1PSIDTS\t{req.psidts.strip()}")
             fd, name = tempfile.mkstemp(prefix="gemini-web-", suffix=".txt", dir=str(_cookie_file.parent))
             os.chmod(name, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write("\\n".join(lines) + "\\n")
+                f.write("\n".join(lines) + "\n")
             new_file = Path(name)
             new_session = GeminiSession(new_file, proxy=req.proxy.strip() or None)
             await new_session.init()
