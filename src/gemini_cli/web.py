@@ -177,3 +177,7 @@ def run():
     if not os.environ.get("GEMINI_WEB_ACCESS_KEY"):
         raise SystemExit("GEMINI_WEB_ACCESS_KEY חסר. הפעל באמצעות ./start.sh")
     uvicorn.run("gemini_cli.web:app", host=host, port=port, proxy_headers=True)
+
+
+if __name__ == "__main__":
+    run()
