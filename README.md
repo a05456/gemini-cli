@@ -124,3 +124,19 @@ src/gemini_cli/
 ## BiDi (Hebrew/Arabic) support
 
 The app automatically applies the Unicode Bidirectional Algorithm (UAX #9) via `python-bidi` to all displayed text. This ensures Hebrew/Arabic text renders correctly even in terminals that don't support BiDi natively.
+
+## Browser UI (Azure Cloud Shell)
+
+The repository also includes a browser-based interface. In Azure Cloud Shell:
+
+```sh
+git pull origin main
+chmod +x start.sh
+./start.sh
+```
+
+The script installs the project, starts the web server on `0.0.0.0:8001`, and prints a one-time access key. In Cloud Shell, open the **Ports** panel and expose port `8001`; then open the generated Azure Relay URL and paste the access key into the page. Do not share the key or the Relay URL.
+
+The browser page accepts `__Secure-1PSID`, optional `__Secure-1PSIDTS`, and an optional HTTP/HTTPS proxy. Cookies are written on the server with owner-only file permissions. The access key protects the API endpoints; use a private Cloud Shell session and stop the server when finished.
+
+To stop the server, press `Ctrl+C`.
