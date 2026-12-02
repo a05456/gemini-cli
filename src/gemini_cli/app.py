@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shlex
 import sys
@@ -126,9 +127,10 @@ class GeminiTUI(App):
     """
     BINDINGS = [("ctrl+x", "cancel_worker", "Cancel")]
 
-    def __init__(self, cookies_path: str, **kwargs):
+    def __init__(self, cookies_path: str, proxy: str | None = None, **kwargs):
         super().__init__(**kwargs)
-        self.session = GeminiSession(cookies_path)
+        self.proxy = proxy
+        self.session = GeminiSession(cookies_path, proxy=proxy)
         self.pending_files: list[str] = []
         self.max_lines = 0
         self.busy = False
@@ -156,11 +158,33 @@ class GeminiTUI(App):
         ta.focus()
         await self._init_session()
 
+    @staticmethod
+    def _format_error(error: Exception) -> str:
+        """Explain non-JSON responses without hiding the server's response body."""
+        if isinstance(error, json.JSONDecodeError):
+            body = (error.doc or "").strip()
+            preview = body[:500] or "(empty response)"
+            if body.startswith("<"):
+                kind = "XML/HTML"
+                hint = (
+                    "The request expected JSON but the server returned XML/HTML. "
+                    "Check the proxy target, authentication/cookies, redirects, "
+                    "and whether the proxy is replacing the upstream response."
+                )
+            else:
+                kind = "non-JSON text"
+                hint = "The upstream response was not valid JSON."
+            return (
+                f"Unexpected {kind} response. {hint}\\n"
+                f"Response preview: {preview}"
+            )
+        return str(error)
+
     async def _init_session(self) -> None:
         try:
             await self.session.init()
         except Exception as e:
-            self._say(f"Failed to initialize: {e}", error=True)
+            self._say(f"Failed to initialize: {self._format_error(e)}", error=True)
             self._set_status("init failed — check cookies file")
             return
         boot = self.query_one("#boot", Static)
@@ -292,7 +316,7 @@ class GeminiTUI(App):
             cookies_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
             # Re-init session with new cookies
-            self.session = GeminiSession(cookies_file)
+            self.session = GeminiSession(cookies_file, proxy=self.proxy)
             await self.session.init()
             self._cookie_prompt_state = None
             self._set_status("Cookies updated — reconnected")
@@ -516,8 +540,9 @@ class GeminiTUI(App):
             md.update((full + "\n\n_(cancelled)_") if full else "_(cancelled)_")
             raise
         except Exception as e:
-            md.update(f"**Error:** {e}")
-            await self._say(str(e), error=True)
+            message = self._format_error(e)
+            md.update(f"**Error:** {message}")
+            await self._say(message, error=True)
         finally:
             self.busy = False
             meta = self.session.current_meta()
@@ -597,6 +622,11 @@ def run() -> None:
 
     parser = argparse.ArgumentParser(prog="gemini-cli")
     parser.add_argument(
+        "--proxy",
+        default=None,
+        help="HTTP/HTTPS proxy URL (or set GEMINI_PROXY / HTTPS_PROXY / HTTP_PROXY)",
+    )
+    parser.add_argument(
         "--cookies",
         default=None,
         help="Path to cookies export file "
@@ -623,7 +653,7 @@ def run() -> None:
         )
         sys.exit(2)
 
-    GeminiTUI(cookies).run()
+    GeminiTUI(cookies, proxy=args.proxy).run()
 
 
 if __name__ == "__main__":
