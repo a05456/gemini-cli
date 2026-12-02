@@ -20,6 +20,7 @@ _session: GeminiSession | None = None
 _session_lock = asyncio.Lock()
 _cookie_file = Path.home() / ".gemini-cli" / "web-cookies.txt"
 _proxy: str | None = None
+_connection_status = {"state": "disconnected", "message": "ממתין לחיבור."}
 
 PAGE = r"""<!doctype html>
 <html lang="he" dir="rtl">
@@ -61,22 +62,34 @@ button:disabled{opacity:.5;cursor:wait}.secondary{background:#344258}.row{displa
 </section>
 <script>
 const $=id=>document.getElementById(id);
-async function api(path,data){
+async function api(path,data,method='POST'){
  const base=new URL(window.location.href);
  if(!base.pathname.endsWith('/'))base.pathname+='/';
- const target=new URL(path.replace(/^\/+/, ''),base);
- const r=await fetch(target.toString(),{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
+ const target=new URL(path.replace(/^\\/+/, ''),base);
+ const headers={'X-Access-Key':$('access').value};
+ const options={method,cache:'no-store',headers};
+ if(method!=='GET'){headers['Content-Type']='application/json';options.body=JSON.stringify(data||{});}
+ const r=await fetch(target.toString(),options);
  const raw=await r.text();let obj;
  try{obj=JSON.parse(raw)}catch(e){throw new Error('השרת החזיר תשובה שאינה JSON (HTTP '+r.status+'): '+raw.slice(0,350))}
  if(!r.ok||obj.ok===false)throw new Error(obj.error||obj.detail||('HTTP '+r.status));
  return obj;
 }
 function showStatus(s,bad=false){$('status').textContent=s;$('status').className=bad?'error':''}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function connectGemini(){
- $('connect').disabled=true;showStatus('מתחבר...');
+ $('connect').disabled=true;showStatus('מתחיל להתחבר...');
  try{
   const x=await api('api/connect',{psid:$('psid').value,psidts:$('psidts').value,proxy:$('proxy').value});
-  showStatus(x.message||'מחובר בהצלחה');
+  showStatus(x.message||'החיבור מתבצע ברקע...');
+  for(let i=0;i<120;i++){
+   await sleep(2000);
+   const s=await api('api/status',null,'GET');
+   if(s.state==='connected'){showStatus(s.message||'מחובר בהצלחה');return;}
+   if(s.state==='error'){throw new Error(s.message||'החיבור נכשל');}
+   showStatus(s.message||'מתחבר ל-Gemini...');
+  }
+  throw new Error('החיבור עדיין מתבצע. בדוק שוב בעוד רגע.');
  }catch(e){showStatus(e.message,true)}finally{$('connect').disabled=false}
 }
 async function sendMessage(){
@@ -110,46 +123,64 @@ async def home():
 async def health():
     return {"ok": True, "service": "gemini-web"}
 
-@app.post("/api/connect")
-async def connect(req: ConnectRequest, x_access_key: str | None = Header(default=None)):
-    global _session, _proxy
-    _check_key(x_access_key)
-    async with _session_lock:
-        new_file = None
-        new_session = None
-        try:
+async def _connect_in_background(req: ConnectRequest):
+    global _session, _proxy, _connection_status
+    new_file = None
+    new_session = None
+    try:
+        async with _session_lock:
             _cookie_file.parent.mkdir(parents=True, exist_ok=True)
             lines = [
                 "# Netscape HTTP Cookie File",
-                f".google.com\tTRUE\t/\tTRUE\t0\t__Secure-1PSID\t{req.psid.strip()}",
+                f".google.com\\tTRUE\\t/\\tTRUE\\t0\\t__Secure-1PSID\\t{req.psid.strip()}",
             ]
             if req.psidts.strip():
-                lines.append(f".google.com\tTRUE\t/\tTRUE\t0\t__Secure-1PSIDTS\t{req.psidts.strip()}")
+                lines.append(f".google.com\\tTRUE\\t/\\tTRUE\\t0\\t__Secure-1PSIDTS\\t{req.psidts.strip()}")
             fd, name = tempfile.mkstemp(prefix="gemini-web-", suffix=".txt", dir=str(_cookie_file.parent))
             os.chmod(name, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write("\n".join(lines) + "\n")
+                f.write("\\n".join(lines) + "\\n")
             new_file = Path(name)
             new_session = GeminiSession(new_file, proxy=req.proxy.strip() or None)
             await new_session.init()
             old = _session
             _session = new_session
+            new_session = None
             _proxy = req.proxy.strip() or None
-            if old:
-                await old.close()
             if _cookie_file.exists():
                 _cookie_file.unlink()
             new_file.replace(_cookie_file)
-            return {"ok": True, "message": "החיבור ל-Gemini הצליח. אפשר לשלוח הודעה."}
-        except Exception as exc:
-            if new_session:
+            new_file = None
+            if old:
+                await old.close()
+        _connection_status = {"state": "connected", "message": "החיבור ל-Gemini הצליח. אפשר לשלוח הודעה."}
+    except Exception as exc:
+        if new_session:
+            try:
                 await new_session.close()
-            if new_file and new_file.exists():
-                new_file.unlink()
-            message = str(exc)
-            if "<" in message and ("<Error" in message or "<html" in message.lower()):
-                message = "השרת החזיר XML/HTML במקום תשובת Gemini. בדוק Proxy וכתובת יעד. פרטים: " + message[:500]
-            raise HTTPException(status_code=502, detail=message[:1200]) from exc
+            except Exception:
+                pass
+        if new_file and new_file.exists():
+            new_file.unlink()
+        message = str(exc)
+        if "<" in message and ("<Error" in message or "<html" in message.lower()):
+            message = "השרת החזיר XML/HTML במקום תשובת Gemini. בדוק Proxy וכתובת יעד. פרטים: " + message[:500]
+        _connection_status = {"state": "error", "message": message[:1200] or type(exc).__name__}
+
+@app.post("/api/connect")
+async def connect(req: ConnectRequest, x_access_key: str | None = Header(default=None)):
+    global _connection_status
+    _check_key(x_access_key)
+    if _connection_status.get("state") == "connecting":
+        return {"ok": True, "message": "החיבור כבר מתבצע ברקע."}
+    _connection_status = {"state": "connecting", "message": "מתחבר ל-Gemini ברקע..."}
+    asyncio.create_task(_connect_in_background(req))
+    return {"ok": True, "message": "בקשת החיבור התקבלה. החיבור מתבצע ברקע."}
+
+@app.get("/api/status")
+async def connection_status(x_access_key: str | None = Header(default=None)):
+    _check_key(x_access_key)
+    return {"ok": True, **_connection_status}
 
 @app.post("/api/chat")
 async def chat(req: ChatRequest, x_access_key: str | None = Header(default=None)):
