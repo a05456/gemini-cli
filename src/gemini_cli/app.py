@@ -175,7 +175,7 @@ class GeminiTUI(App):
                 kind = "non-JSON text"
                 hint = "The upstream response was not valid JSON."
             return (
-                f"Unexpected {kind} response. {hint}\\n"
+                f"Unexpected {kind} response. {hint}\n"
                 f"Response preview: {preview}"
             )
         return str(error)
