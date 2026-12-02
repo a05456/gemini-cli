@@ -62,7 +62,10 @@ button:disabled{opacity:.5;cursor:wait}.secondary{background:#344258}.row{displa
 <script>
 const $=id=>document.getElementById(id);
 async function api(path,data){
- const r=await fetch(path.replace(/^\/+/, ''),{method:'POST',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
+ const base=new URL(window.location.href);
+ if(!base.pathname.endsWith('/'))base.pathname+='/';
+ const target=new URL(path.replace(/^\/+/, ''),base);
+ const r=await fetch(target.toString(),{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
  const raw=await r.text();let obj;
  try{obj=JSON.parse(raw)}catch(e){throw new Error('השרת החזיר תשובה שאינה JSON (HTTP '+r.status+'): '+raw.slice(0,350))}
  if(!r.ok||obj.ok===false)throw new Error(obj.error||obj.detail||('HTTP '+r.status));
@@ -101,7 +104,7 @@ def _check_key(key: str | None) -> None:
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
-    return HTMLResponse(PAGE)
+    return HTMLResponse(PAGE, headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"})
 
 @app.get("/health")
 async def health():
