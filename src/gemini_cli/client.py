@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,9 +21,19 @@ class SessionMeta:
 
 
 class GeminiSession:
-    def __init__(self, cookies_path: str | Path):
+    def __init__(self, cookies_path: str | Path, proxy: str | None = None):
         psid, psidts = parse_cookies(cookies_path)
-        self.client = GeminiClient(psid, psidts, proxy=None)
+        # Explicit GEMINI_PROXY takes precedence; otherwise honor standard
+        # proxy environment variables used by Azure Cloud Shell and CI.
+        self.proxy = (
+            proxy
+            or os.environ.get("GEMINI_PROXY")
+            or os.environ.get("HTTPS_PROXY")
+            or os.environ.get("https_proxy")
+            or os.environ.get("HTTP_PROXY")
+            or os.environ.get("http_proxy")
+        )
+        self.client = GeminiClient(psid, psidts, proxy=self.proxy)
         self.chat = None
         self.model: str | None = None
         self.temporary = False
