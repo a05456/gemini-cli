@@ -65,7 +65,7 @@ async function api(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
  const raw=await r.text();let obj;
  try{obj=JSON.parse(raw)}catch(e){throw new Error('השרת החזיר תשובה שאינה JSON (HTTP '+r.status+'): '+raw.slice(0,350))}
- if(!r.ok||obj.ok===false)throw new Error(obj.error||('HTTP '+r.status));
+ if(!r.ok||obj.ok===false)throw new Error(obj.error||obj.detail||('HTTP '+r.status));
  return obj;
 }
 function showStatus(s,bad=false){$('status').textContent=s;$('status').className=bad?'error':''}
