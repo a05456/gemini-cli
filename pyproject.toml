@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gemini-cli"
 version = "0.1.0"
-description = "Terminal chat client for Google Gemini web app (gemini-webapi) with a full Textual TUI"
+description = "Gemini web client with Textual TUI and browser interface"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -23,6 +23,7 @@ dependencies = [
 
 [project.scripts]
 gemini-cli = "gemini_cli.app:run"
+gemini-web = "gemini_cli.web:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]
