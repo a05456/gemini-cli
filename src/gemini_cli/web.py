@@ -62,7 +62,7 @@ button:disabled{opacity:.5;cursor:wait}.secondary{background:#344258}.row{displa
 <script>
 const $=id=>document.getElementById(id);
 async function api(path,data){
- const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
+ const r=await fetch(path.replace(/^\\/+/, ''),{method:'POST',headers:{'Content-Type':'application/json','X-Access-Key':$('access').value},body:JSON.stringify(data||{})});
  const raw=await r.text();let obj;
  try{obj=JSON.parse(raw)}catch(e){throw new Error('השרת החזיר תשובה שאינה JSON (HTTP '+r.status+'): '+raw.slice(0,350))}
  if(!r.ok||obj.ok===false)throw new Error(obj.error||obj.detail||('HTTP '+r.status));
@@ -72,14 +72,14 @@ function showStatus(s,bad=false){$('status').textContent=s;$('status').className
 async function connectGemini(){
  $('connect').disabled=true;showStatus('מתחבר...');
  try{
-  const x=await api('/api/connect',{psid:$('psid').value,psidts:$('psidts').value,proxy:$('proxy').value});
+  const x=await api('api/connect',{psid:$('psid').value,psidts:$('psidts').value,proxy:$('proxy').value});
   showStatus(x.message||'מחובר בהצלחה');
  }catch(e){showStatus(e.message,true)}finally{$('connect').disabled=false}
 }
 async function sendMessage(){
  const prompt=$('prompt').value.trim();if(!prompt)return;
  $('send').disabled=true;$('answer').textContent='Gemini חושב...';
- try{const x=await api('/api/chat',{prompt});$('answer').textContent=x.reply||'(תשובה ריקה)';}
+ try{const x=await api('api/chat',{prompt});$('answer').textContent=x.reply||'(תשובה ריקה)';}
  catch(e){$('answer').textContent='שגיאה: '+e.message}
  finally{$('send').disabled=false}
 }
